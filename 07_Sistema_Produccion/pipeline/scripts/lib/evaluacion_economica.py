@@ -102,8 +102,9 @@ def run_evaluacion_economica(eda_dir: str, analisis_dir: str, output_dir: str):
     for producto, g in bt.groupby("Código"):
         info = reporte.get(producto, {})
         ganador = info.get("algoritmo_ganador")
-        meta = meta_productos.get(producto)
-        serie_path = os.path.join(analisis_dir, f"08_SERIE_SEMANAL_{producto}.csv")
+        clave = producto.replace(" ", "")          # "CER 001" -> "CER001"
+        meta = meta_productos.get(producto) or meta_productos.get(clave)
+        serie_path = os.path.join(analisis_dir, f"08_SERIE_SEMANAL_{clave}.csv")
         if not ganador or meta is None or not os.path.exists(serie_path):
             omitidos[producto] = "Sin producción histórica o sin parámetros de plancha"
             continue

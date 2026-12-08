@@ -19,6 +19,19 @@ def run_analisis_pareto(output_dir: str, datos_top20_path: str = None):
     df = pd.read_csv(datos_top20_path, sep=";", encoding="latin-1")
     df["Salida"] = pd.to_numeric(df["Salida"], errors="coerce").fillna(0)
 
+    # Revisión: los productos críticos se eligen solo con el periodo de
+    # entrenamiento, para que la selección no use las semanas de prueba.
+    if "Fecha" in df.columns:
+        try:
+            from lib.config_evaluacion import TEST_WEEKS
+        except ImportError:
+            TEST_WEEKS = 52
+        fechas = pd.to_datetime(df["Fecha"], errors="coerce")
+        if fechas.notna().any():
+            entrenamiento = fechas <= fechas.max() - pd.Timedelta(weeks=TEST_WEEKS)
+            if entrenamiento.sum() > 0:
+                df = df[entrenamiento]
+
     vendas_por_producto = df.groupby("Código")["Salida"].sum().sort_values(ascending=False)
 
     if len(vendas_por_producto) == 0 or vendas_por_producto.sum() == 0:
@@ -31,6 +44,13 @@ def run_analisis_pareto(output_dir: str, datos_top20_path: str = None):
         productos_90 = max(1, int((cumulative_pct <= 90).sum()))
 
     productos_criticos = vendas_por_producto.head(productos_80)
+
+    # Revisión: lista fija de SKU (p. ej. los acordados con la empresa en el
+    # artículo) mediante PREDICAST_SKUS="CER 001,CER 005,...". Si no se define,
+    # se usa el corte Pareto 80/20 calculado con entrenamiento.
+    skus_fijos = [s.strip() for s in os.environ.get("PREDICAST_SKUS", "").split(",") if s.strip()]
+    if skus_fijos:
+        productos_criticos = vendas_por_producto.reindex(skus_fijos).fillna(0)
 
     # Gráfico Pareto
     fig, ax = plt.subplots(figsize=(14, 6))

@@ -67,6 +67,17 @@ def run_preparar_top20(data_dir: str, output_dir: str):
 
     # Limpiar outliers en Salida y Entrada por producto (cap = Q3 + 3×IQR por código)
     # Al corregir a nivel de transacción, el stock derivado queda consistente automáticamente
+    # Revisión: el percentil 99 se calcula solo con el periodo de entrenamiento
+    # (sin mirar las últimas TEST_WEEKS semanas) y la misma regla se aplica a
+    # toda la serie, como ocurriría en operación.
+    try:
+        from lib.config_evaluacion import TEST_WEEKS
+    except ImportError:
+        TEST_WEEKS = 52
+    if "Fecha" in df_clean.columns and df_clean["Fecha"].notna().any():
+        en_entrenamiento = df_clean["Fecha"] <= df_clean["Fecha"].max() - pd.Timedelta(weeks=TEST_WEEKS)
+    else:
+        en_entrenamiento = pd.Series(True, index=df_clean.index)
     outliers_corregidos = 0
     if "Código" in df_clean.columns:
         for codigo in df_clean["Código"].unique():
@@ -74,7 +85,9 @@ def run_preparar_top20(data_dir: str, output_dir: str):
                 if col not in df_clean.columns:
                     continue
                 mask = (df_clean["Código"] == codigo) & (df_clean[col] > 0)
-                valores = df_clean.loc[mask, col]
+                valores = df_clean.loc[mask & en_entrenamiento, col]
+                if len(valores) < 4:
+                    valores = df_clean.loc[mask, col]
                 if len(valores) < 4:
                     continue
                 # Use p99 cap: preserves real large B2B orders which are genuine demand

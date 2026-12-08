@@ -171,7 +171,7 @@ def pronostico_recursivo(modelo, fechas_hist, y_hist, horizonte: int, feature_co
     todas las variables con `construir_features`.
     """
     feature_cols = list(feature_cols or FEATURE_COLUMNS)
-    fechas = list(pd.to_datetime(pd.Series(list(fechas_hist))))
+    fechas = [pd.Timestamp(f) for f in pd.to_datetime(pd.Series(list(fechas_hist)))]
     y = [float(v) for v in y_hist]
     preds = []
     for _ in range(horizonte):

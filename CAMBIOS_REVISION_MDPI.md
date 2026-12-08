@@ -30,7 +30,7 @@ Rama: `correcciones-revision-mdpi`. Todos los cambios están en `07_Sistema_Prod
 2. Correr el pipeline por empresa (`DATA_DIR` de cada una).
 3. Correr las pruebas: `pytest tests/test_revision_causalidad.py`.
 
-Parámetros por variable de entorno: `PREDICAST_TEST_WEEKS` (52), `PREDICAST_HORIZONTE` (52), `PREDICAST_N_SPLITS` (5).
+Parámetros por variable de entorno: `PREDICAST_TEST_WEEKS` (52), `PREDICAST_HORIZONTE` (52), `PREDICAST_N_SPLITS` (5), `PREDICAST_SKUS` (lista fija de SKU separados por coma; en el artículo: "CER 001,CER 005,CEO 006,CEO 001,CERE 002,CER 004,CER 008").
 
 ## Pendiente fuera del código
 

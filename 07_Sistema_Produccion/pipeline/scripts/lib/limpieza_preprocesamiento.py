@@ -14,9 +14,9 @@ def run_limpieza_preprocesamiento(output_dir: str) -> None:
     df = pd.read_csv(datos_path, sep=";", encoding="latin-1", parse_dates=["Fecha"], dayfirst=False)
     df["Salida"] = pd.to_numeric(df["Salida"], errors="coerce").fillna(0)
 
-    # Revisión: los umbrales IQR se calculan y aplican solo antes del periodo
-    # de prueba. Las semanas de prueba se dejan intactas para que la
-    # evaluación se haga sobre la demanda real observada.
+    # Revisión: los umbrales IQR y la mediana se calculan solo con el periodo
+    # de entrenamiento (sin mirar las semanas de prueba) y la misma regla se
+    # aplica a toda la serie, igual que se aplicaría a datos nuevos.
     try:
         from lib.config_evaluacion import TEST_WEEKS
     except ImportError:  # ejecución aislada en tests
@@ -29,8 +29,9 @@ def run_limpieza_preprocesamiento(output_dir: str) -> None:
                "corte_entrenamiento": str(corte.date()) if pd.notna(corte) else None}
 
     for sku in df["Código"].unique():
-        mask = (df["Código"] == sku) & en_entrenamiento
-        salidas_positivas = df.loc[mask & (df["Salida"] > 0), "Salida"]
+        # Umbrales y mediana con entrenamiento; la regla se aplica a toda la serie.
+        mask = df["Código"] == sku
+        salidas_positivas = df.loc[mask & en_entrenamiento & (df["Salida"] > 0), "Salida"]
 
         if len(salidas_positivas) < 4:
             continue

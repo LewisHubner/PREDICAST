@@ -18,6 +18,7 @@ import matplotlib
 
 matplotlib.use("Agg")  # headless — sin display
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import seaborn as sns
 
@@ -104,7 +105,32 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
         mask_apertura = df["Documento"].str.contains("Apertura|Saldo Anterior|Saldo Inicial", na=False, case=False)
         df.loc[mask_apertura, "Entrada"] = 0.0
 
-    return df.reset_index(drop=True)
+    df = df.reset_index(drop=True)
+
+    # Regla 4 (revisión): la columna Saldo de las exportaciones acumula los
+    # registros "Apertura" de todos los años y crece sin límite (p. ej. 320 000
+    # unidades para un producto que vende ~3 000 por semana). Cuando el archivo
+    # trae el saldo de cierre del año anterior ("Saldo Anterior"), el stock se
+    # reconstruye como ese saldo más las entradas de producción menos las salidas.
+    # El valor original se conserva en Saldo_ERP.
+    if {"Código", "Fecha", "Saldo", "Documento", "Entrada", "Salida"} <= set(df.columns):
+        ancla = df["Documento"].str.contains("Saldo Anterior|Saldo Inicial", na=False, case=False)
+        if ancla.any():
+            df["Saldo_ERP"] = df["Saldo"]
+            df["_orden"] = np.arange(len(df))
+            df["_cod"] = df["Código"].astype(str).str.replace(" ", "", regex=False).str.upper()
+            df["_f"] = df["Fecha"].fillna(pd.Timestamp.min)
+            df = df.sort_values(["_cod", "_f", "_orden"], kind="stable")
+            segmento = ancla.loc[df.index].groupby(df["_cod"]).cumsum()
+            base = df["Saldo"].where(ancla.loc[df.index]).groupby([df["_cod"], segmento]).transform("first").fillna(0.0)
+            mov = (df["Entrada"] - df["Salida"]).where(~ancla.loc[df.index], 0.0)
+            # Al cierre de cada año el saldo reconstruido coincide con el "Saldo Anterior"
+            # del año siguiente; los valores negativos (salidas registradas antes que la
+            # entrada del mismo día) se acotan a cero.
+            df["Saldo"] = (base + mov.groupby([df["_cod"], segmento]).cumsum()).clip(lower=0.0)
+            df = df.sort_values("_orden").drop(columns=["_orden", "_cod", "_f"]).reset_index(drop=True)
+
+    return df
 
 
 # ─────────────────────────────────────────────────────────────────────────────

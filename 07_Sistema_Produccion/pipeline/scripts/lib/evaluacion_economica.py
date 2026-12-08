@@ -36,7 +36,7 @@ import pandas as pd
 PARAMETROS_POR_DEFECTO = {
     "tasa_mantener_semanal": 0.004,               # ~20 % anual del costo de material
     "multiplicadores_quiebre": [0.5, 1.0, 2.0, 4.0],
-    "valores_z": [0.0, 1.28, 1.65],
+    "valores_z": [0.0, 1.28, 1.65, 2.33],
     "z_principal": 1.28,
     # Stock inicial común a todas las políticas: semanas de demanda media de
     # entrenamiento (2 = valor por defecto del módulo de planificación). El
@@ -129,7 +129,15 @@ def run_evaluacion_economica(eda_dir: str, analisis_dir: str, output_dir: str):
         hist = hist.set_index("Semana_Inicio").sort_index()
         g = g.sort_values("Fecha")
         produccion_real = hist["Produccion_Semanal"].reindex(g["Fecha"]).fillna(0).to_numpy(dtype=float)
+        # Stock inicial común a todas las políticas: el stock real (reconstruido desde el
+        # "Saldo Anterior" del ERP) al cierre de la última semana de entrenamiento; si no
+        # está disponible, `semanas_stock_inicial` semanas de demanda media de entrenamiento.
         stock_ini = float(params["semanas_stock_inicial"]) * media_entrenamiento.get(producto, 0.0)
+        origen_stock = "semanas_demanda"
+        if params.get("stock_inicial_real", True) and "Stock_Cierre_Semanal" in hist.columns:
+            previo = hist.loc[hist.index < g["Fecha"].iloc[0], "Stock_Cierre_Semanal"].dropna()
+            if len(previo):
+                stock_ini, origen_stock = float(max(previo.iloc[-1], 0.0)), "stock_real"
 
         demanda = g["Real"].to_numpy(dtype=float)
         costo_unidad = float(meta["sheets_per_unit"]) * float(meta["price"])
@@ -151,7 +159,7 @@ def run_evaluacion_economica(eda_dir: str, analisis_dir: str, output_dir: str):
                 c_quiebre = r["Unidades_Perdidas_Quiebre"] * mq * costo_unidad
                 filas.append({
                     "Código": producto, "Modelo": ganador, "Politica": nombre, "z": z,
-                    "Mult_Quiebre": mq, "Semanas": len(demanda), "Stock_Inicial": stock_ini,
+                    "Mult_Quiebre": mq, "Semanas": len(demanda), "Stock_Inicial": stock_ini, "Origen_Stock_Inicial": origen_stock,
                     **{k: round(v, 2) if isinstance(v, float) else v for k, v in r.items()},
                     "Planchas_Consumidas": round(r["Unidades_Producidas"] * float(meta["sheets_per_unit"]), 2),
                     "Costo_Material_PEN": round(r["Unidades_Producidas"] * costo_unidad, 2),

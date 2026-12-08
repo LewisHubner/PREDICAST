@@ -18,9 +18,9 @@ def run_limpieza_preprocesamiento(output_dir: str) -> None:
     # de entrenamiento (sin mirar las semanas de prueba) y la misma regla se
     # aplica a toda la serie, igual que se aplicaría a datos nuevos.
     try:
-        from lib.config_evaluacion import TEST_WEEKS
+        from lib.config_evaluacion import TEST_WEEKS, OUTLIERS_TRANSACCION
     except ImportError:  # ejecución aislada en tests
-        TEST_WEEKS = 52
+        TEST_WEEKS, OUTLIERS_TRANSACCION = 52, True
     df["Fecha"] = pd.to_datetime(df["Fecha"], errors="coerce")
     corte = df["Fecha"].max() - pd.Timedelta(weeks=TEST_WEEKS)
     en_entrenamiento = df["Fecha"] <= corte
@@ -28,7 +28,10 @@ def run_limpieza_preprocesamiento(output_dir: str) -> None:
     reporte = {"outliers_por_sku": {}, "total_outliers": 0,
                "corte_entrenamiento": str(corte.date()) if pd.notna(corte) else None}
 
-    for sku in df["Código"].unique():
+    # Revisión: reemplazar pedidos grandes por la mediana elimina demanda real
+    # (≈30 % del volumen de 2025 en la empresa piloto). Por defecto se desactiva.
+    reporte["activado"] = bool(OUTLIERS_TRANSACCION)
+    for sku in (df["Código"].unique() if OUTLIERS_TRANSACCION else []):
         # Umbrales y mediana con entrenamiento; la regla se aplica a toda la serie.
         mask = df["Código"] == sku
         salidas_positivas = df.loc[mask & en_entrenamiento & (df["Salida"] > 0), "Salida"]

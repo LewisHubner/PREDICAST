@@ -25,3 +25,7 @@ RANDOM_STATE = 42
 # Umbrales de Syntetos, Boylan & Croston (2005).
 UMBRAL_ADI = 1.32
 UMBRAL_CV2 = 0.49
+
+# Tratamiento de pedidos atípicos a nivel de transacción (IQR→mediana y tope P99).
+# "no" conserva la demanda real; ver la revisión del artículo (Sección 3.3).
+OUTLIERS_TRANSACCION = os.environ.get("PREDICAST_OUTLIERS", "no").strip().lower() in ("si", "sí", "1", "true", "yes")

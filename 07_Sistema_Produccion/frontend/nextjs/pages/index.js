@@ -464,7 +464,7 @@ function TabProducto({ sku, setSku, historical, pareto, gap, eficiencia, predict
 
 // ─── Tab: Comparativa de Modelos ─────────────────────────────────────────────
 
-const ALGO_COLORS = { XGBoost: '#1d4ed8', RandomForest: '#16a34a', Ridge: '#d97706' }
+const ALGO_COLORS = { XGBoost: '#1d4ed8', RandomForest: '#16a34a', Ridge: '#d97706', SES: '#7c3aed', ARIMA: '#be185d', MA4: '#0f766e', Naive: '#475569', Naive_Estacional: '#475569', Croston_SBA: '#9a3412' }
 const ALGO_LABELS = { XGBoost: 'XGBoost', RandomForest: 'Random Forest', Ridge: 'Ridge' }
 const ALGOS = ['XGBoost', 'RandomForest', 'Ridge']
 
@@ -512,13 +512,13 @@ function TabModeloComparativa({ modeloComparativa }) {
             <StatCard key={a} label={`R² promedio — ${ALGO_LABELS[a]}`}
               value={avg != null ? avg.toFixed(4) : '—'}
               color={ALGO_COLORS[a]}
-              sub="validación cruzada (k=5)" />
+              sub="año de prueba (últimas 52 semanas)" />
           )
         })}
       </div>
 
       {/* ── Grouped bar chart ── */}
-      <SectionTitle sub="R² de validación cruzada (TimeSeriesSplit k=5) — eje Y recortado para ampliar diferencias entre algoritmos">
+      <SectionTitle sub="R² en el año de prueba (últimas 52 semanas, pronóstico a una semana) — el ganador se elige con validación cruzada anidada en entrenamiento">
         Comparación de R² por SKU y algoritmo
       </SectionTitle>
       <div style={{ background: '#fff', border: '1px solid #e0e0e0', borderRadius: 8, padding: '12px 8px', marginBottom: 24 }}>
@@ -564,7 +564,7 @@ function TabModeloComparativa({ modeloComparativa }) {
                   style={{ background: isSelected ? '#eff6ff' : i % 2 === 0 ? '#fafafa' : '#fff', cursor: 'pointer' }}>
                   <td style={{ padding: '7px 12px', borderBottom: '1px solid #eee', fontWeight: 700, color: isSelected ? BLUE : '#374151', whiteSpace: 'nowrap' }}>{d.sku}</td>
                   <td style={{ padding: '7px 12px', borderBottom: '1px solid #eee', textAlign: 'center' }}>
-                    <span style={{ background: ALGO_COLORS[d.ganador] ?? '#e2e8f0', color: '#fff', borderRadius: 10, padding: '2px 10px', fontWeight: 700, fontSize: 11 }}>
+                    <span style={{ background: ALGO_COLORS[d.ganador] ?? '#475569', color: '#fff', borderRadius: 10, padding: '2px 10px', fontWeight: 700, fontSize: 11 }}>
                       {d.ganador}
                     </span>
                   </td>

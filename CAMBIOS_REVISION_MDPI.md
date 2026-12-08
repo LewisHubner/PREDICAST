@@ -37,3 +37,10 @@ Parámetros por variable de entorno: `PREDICAST_TEST_WEEKS` (52), `PREDICAST_HOR
 - Explicar en el artículo cómo cada empresa eligió sus 7 códigos y que el filtro Pareto solo se probó en Electro SVM (R2.3).
 - Rehacer las Figuras 1, 2, 3 y 5 (R2.2).
 - Actualizar resumen, introducción, resultados y conclusiones con los números nuevos.
+
+## Correcciones de datos (8 dic 2026)
+
+- **Demanda real:** las reglas de outliers por transacción (tope P99 y reemplazo IQR→mediana) quedan desactivadas por defecto (`PREDICAST_OUTLIERS=no`). En la empresa piloto eliminaban cerca de un tercio de la demanda de 2025 porque recortaban pedidos grandes reales. Se reactivan con `PREDICAST_OUTLIERS=si`.
+- **Stock reconstruido** (`analisis_datos_reales._clean`, regla 4): el `Saldo` de las exportaciones acumulaba las "Aperturas" de todos los años. Ahora se reconstruye como "Saldo Anterior" del año + entradas de producción − salidas. El cierre de cada año coincide con el "Saldo Anterior" del año siguiente; el valor original queda en `Saldo_ERP`.
+- **Evaluación económica:** usa como stock inicial el stock real al cierre del entrenamiento y agrega z = 2.33. La simulación de la producción histórica reproduce el stock real de fin de año (98 744 frente a 98 982 unidades).
+- **Dashboard:** las predicciones mantienen el orden de columnas que lee `api/predictions.js`, METADATA vuelve a traer r2/mae/rmse/mape y la comparativa de modelos muestra en color a los ganadores estadísticos (SES, ARIMA, MA4).

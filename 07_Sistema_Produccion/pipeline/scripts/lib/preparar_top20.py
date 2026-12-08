@@ -71,15 +71,15 @@ def run_preparar_top20(data_dir: str, output_dir: str):
     # (sin mirar las últimas TEST_WEEKS semanas) y la misma regla se aplica a
     # toda la serie, como ocurriría en operación.
     try:
-        from lib.config_evaluacion import TEST_WEEKS
+        from lib.config_evaluacion import TEST_WEEKS, OUTLIERS_TRANSACCION
     except ImportError:
-        TEST_WEEKS = 52
+        TEST_WEEKS, OUTLIERS_TRANSACCION = 52, True
     if "Fecha" in df_clean.columns and df_clean["Fecha"].notna().any():
         en_entrenamiento = df_clean["Fecha"] <= df_clean["Fecha"].max() - pd.Timedelta(weeks=TEST_WEEKS)
     else:
         en_entrenamiento = pd.Series(True, index=df_clean.index)
     outliers_corregidos = 0
-    if "Código" in df_clean.columns:
+    if "Código" in df_clean.columns and OUTLIERS_TRANSACCION:
         for codigo in df_clean["Código"].unique():
             for col in ["Salida", "Entrada"]:
                 if col not in df_clean.columns:

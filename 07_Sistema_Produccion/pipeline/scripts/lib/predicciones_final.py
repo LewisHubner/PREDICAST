@@ -71,10 +71,11 @@ def run_predicciones_final(features_dir: str, output_dir: str, reporte_path: str
             filas.append({
                 "Producto_codigo": producto,
                 "Semana": f"W+{h}",
-                "Fecha_Semana": str((ultima + pd.Timedelta(weeks=h)).date()),
+                # El dashboard lee estas columnas por posición: no cambiar el orden de las cinco primeras.
                 "Prediccion": round(p, 2),
                 "Lower_Bound_95": round(max(0.0, p - 1.96 * rmse), 2),
                 "Upper_Bound_95": round(p + 1.96 * rmse, 2),
+                "Fecha_Semana": str((ultima + pd.Timedelta(weeks=h)).date()),
                 "Modelo": algoritmo,
             })
             pivot[producto].append(round(p, 2))
@@ -82,6 +83,12 @@ def run_predicciones_final(features_dir: str, output_dir: str, reporte_path: str
         historico_52 = float(np.sum(y[-52:])) if len(y) >= 52 else float(np.sum(y))
         meta[producto] = {
             "algoritmo": algoritmo,
+            # Claves planas que leen el dashboard (api/metadata.js) y la API.
+            "r2": info.get("metricas_test", {}).get("R2"),
+            "mae": info.get("metricas_test", {}).get("MAE"),
+            "rmse": info.get("metricas_test", {}).get("RMSE"),
+            "mape": info.get("metricas_test", {}).get("MAPE"),
+            "wape": info.get("metricas_test", {}).get("WAPE"),
             "tipo": info.get("tipo_ganador"),
             "ultima_semana_observada": str(ultima.date()),
             "total_pronosticado_52s": round(float(np.sum(preds)), 2),

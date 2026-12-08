@@ -11,8 +11,8 @@ Corrección de la revisión (Revisor 1 punto 6, Revisor 2 "Economic upper bounds
   - Todo resultado es un ahorro POTENCIAL estimado por simulación, no un
     ahorro demostrado en operación.
 
-Políticas comparadas (mismo stock inicial = stock real al cierre de la semana
-anterior al tramo de prueba):
+Políticas comparadas (mismo stock inicial para todas: 2 semanas de demanda
+media de entrenamiento; el saldo contable del ERP incluye saldos de apertura):
   Historica          producción real registrada por la empresa.
   Plan_recursivo     producción = pronóstico a 52 semanas hecho al inicio
                      del tramo + stock de seguridad − stock disponible.
@@ -38,6 +38,10 @@ PARAMETROS_POR_DEFECTO = {
     "multiplicadores_quiebre": [0.5, 1.0, 2.0, 4.0],
     "valores_z": [0.0, 1.28, 1.65],
     "z_principal": 1.28,
+    # Stock inicial común a todas las políticas: semanas de demanda media de
+    # entrenamiento (2 = valor por defecto del módulo de planificación). El
+    # saldo contable del ERP no se usa porque incluye los saldos de apertura.
+    "semanas_stock_inicial": 2.0,
     "multiplicador_quiebre_principal": 1.0,
     "productos": {},                              # {"CER001": {"sheets_per_unit": .., "price": ..}}
 }
@@ -98,6 +102,17 @@ def run_evaluacion_economica(eda_dir: str, analisis_dir: str, output_dir: str):
     with open(rep_path, "r", encoding="utf-8") as f:
         reporte = json.load(f).get("grupo_1", {})
 
+    # Demanda media semanal de entrenamiento por SKU (para el stock inicial común)
+    media_entrenamiento = {}
+    feat_path = os.path.join(eda_dir, "FEATURES_SEMANAL_PARA_MODELOS.csv")
+    if os.path.exists(feat_path):
+        fe = pd.read_csv(feat_path, sep=";", encoding="latin-1")
+        fe["Código"] = fe["Código"].astype(str); fe["Fecha"] = pd.to_datetime(fe["Fecha"])
+        inicio_test = bt.groupby("Código")["Fecha"].min()
+        for cod, gf in fe.groupby("Código"):
+            if cod in inicio_test.index:
+                media_entrenamiento[cod] = float(gf.loc[gf["Fecha"] < inicio_test[cod], "Salida"].mean())
+
     filas, omitidos = [], {}
     for producto, g in bt.groupby("Código"):
         info = reporte.get(producto, {})
@@ -114,9 +129,7 @@ def run_evaluacion_economica(eda_dir: str, analisis_dir: str, output_dir: str):
         hist = hist.set_index("Semana_Inicio").sort_index()
         g = g.sort_values("Fecha")
         produccion_real = hist["Produccion_Semanal"].reindex(g["Fecha"]).fillna(0).to_numpy(dtype=float)
-        previas = hist.loc[hist.index < g["Fecha"].iloc[0]]
-        stock_ini = float(previas["Stock_Cierre_Semanal"].iloc[-1]) if "Stock_Cierre_Semanal" in previas and len(previas) else 0.0
-        stock_ini = max(0.0, stock_ini)
+        stock_ini = float(params["semanas_stock_inicial"]) * media_entrenamiento.get(producto, 0.0)
 
         demanda = g["Real"].to_numpy(dtype=float)
         costo_unidad = float(meta["sheets_per_unit"]) * float(meta["price"])

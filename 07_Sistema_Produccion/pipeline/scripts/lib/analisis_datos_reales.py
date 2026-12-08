@@ -96,6 +96,14 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
             excluir = agg[agg["Entrada"] == agg["Salida"]].index.tolist()
             df = df[~(mask_guia & df["Número"].isin(excluir))]
 
+    # Regla 3 (revisión): los saldos de apertura ("Apertura", "Saldo Anterior",
+    # "Saldo Inicial") son registros contables del inventario inicial de cada
+    # año, no producción. Se conservan las filas, pero su Entrada no cuenta
+    # como producción.
+    if "Documento" in df.columns and "Entrada" in df.columns:
+        mask_apertura = df["Documento"].str.contains("Apertura|Saldo Anterior|Saldo Inicial", na=False, case=False)
+        df.loc[mask_apertura, "Entrada"] = 0.0
+
     return df.reset_index(drop=True)
 
 

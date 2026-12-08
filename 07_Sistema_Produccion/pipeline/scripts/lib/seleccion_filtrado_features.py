@@ -24,7 +24,25 @@ def run_seleccion_filtrado_features(output_dir: str | Path):
 
     df = pd.read_csv(FEATURES_FILE, sep=";", encoding="latin-1")
 
-    base_cols = ["Código", "Año", "Semana", "Fecha", "Salida"]
+    # Revisión: correlaciones y VIF solo con el periodo de entrenamiento de
+    # cada producto (se excluyen las semanas de prueba y las filas sin
+    # historia mínima), para que la selección no vea datos futuros.
+    try:
+        from lib.config_evaluacion import TEST_WEEKS
+    except ImportError:  # ejecución aislada en tests
+        TEST_WEEKS = 52
+    df_completo = df
+    if "Fecha" in df.columns:
+        df = df.sort_values(["Código", "Fecha"])
+    partes = []
+    for _, g in df.groupby("Código", sort=False):
+        partes.append(g.iloc[:-TEST_WEEKS] if len(g) > 2 * TEST_WEEKS else g)
+    df = pd.concat(partes) if partes else df
+    if "Usable" in df.columns:
+        df = df[df["Usable"] == 1]
+    df = df.reset_index(drop=True)
+
+    base_cols = ["Código", "Año", "Semana", "Fecha", "Salida", "Usable"]
     feature_cols = [c for c in df.columns if c not in base_cols]
 
     df_features = df[feature_cols].copy()
@@ -191,7 +209,9 @@ def run_seleccion_filtrado_features(output_dir: str | Path):
 
     # Exportar resultados
     for set_name, feats in feature_sets.items():
-        df_subset = df[base_cols + feats].copy()
+        # Se exporta la serie completa (las estadísticas se calcularon solo con entrenamiento).
+        cols_base = [c for c in base_cols if c in df_completo.columns]
+        df_subset = df_completo[cols_base + feats].copy()
         filename = f"FEATURES_SEMANAL_{set_name.upper()}.csv"
         filepath = output_dir / filename
         df_subset.to_csv(filepath, sep=";", encoding="latin-1", index=False)

@@ -20,6 +20,7 @@ from lib.agregacion_features       import run_agregacion_features
 from lib.seleccion_filtrado_features import run_seleccion_filtrado_features
 from lib.optimizacion_hiperparametros import run_optimizacion_hiperparametros
 from lib.predicciones_final        import run_predicciones_final
+from lib.evaluacion_economica      import run_evaluacion_economica
 
 
 def _run_clustering():
@@ -50,6 +51,7 @@ def main(log_callback=print, cancel_check=None):
         ('Selección de Features',        lambda: run_seleccion_filtrado_features(EDA_DIR)),
         ('Optimización Hiperparámetros', lambda: run_optimizacion_hiperparametros(EDA_DIR, EDA_DIR, clustering_meta)),
         ('Predicciones Finales',         lambda: run_predicciones_final(EDA_DIR, PRED_DIR, reporte_path)),
+        ('Evaluación Económica',         lambda: run_evaluacion_economica(EDA_DIR, ANALISIS_DIR, EDA_DIR)),
     ]
 
     for name, fn in stages:

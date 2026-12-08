@@ -14,10 +14,22 @@ def run_limpieza_preprocesamiento(output_dir: str) -> None:
     df = pd.read_csv(datos_path, sep=";", encoding="latin-1", parse_dates=["Fecha"], dayfirst=False)
     df["Salida"] = pd.to_numeric(df["Salida"], errors="coerce").fillna(0)
 
-    reporte = {"outliers_por_sku": {}, "total_outliers": 0}
+    # Revisión: los umbrales IQR se calculan y aplican solo antes del periodo
+    # de prueba. Las semanas de prueba se dejan intactas para que la
+    # evaluación se haga sobre la demanda real observada.
+    try:
+        from lib.config_evaluacion import TEST_WEEKS
+    except ImportError:  # ejecución aislada en tests
+        TEST_WEEKS = 52
+    df["Fecha"] = pd.to_datetime(df["Fecha"], errors="coerce")
+    corte = df["Fecha"].max() - pd.Timedelta(weeks=TEST_WEEKS)
+    en_entrenamiento = df["Fecha"] <= corte
+
+    reporte = {"outliers_por_sku": {}, "total_outliers": 0,
+               "corte_entrenamiento": str(corte.date()) if pd.notna(corte) else None}
 
     for sku in df["Código"].unique():
-        mask = df["Código"] == sku
+        mask = (df["Código"] == sku) & en_entrenamiento
         salidas_positivas = df.loc[mask & (df["Salida"] > 0), "Salida"]
 
         if len(salidas_positivas) < 4:
